@@ -1,0 +1,452 @@
+{%extends "templates/web.html"%}
+
+{% block page_content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-12">
+            <h1 class="mb-4">
+                <i class="fas fa-file-pdf"></i> Importador de Notas Fiscais
+            </h1>
+        </div>
+    </div>
+
+    <!-- Seção de Upload -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-upload"></i> Upload de Arquivo
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="file-input" class="form-label">Selecione um arquivo PDF ou XML:</label>
+                        <input type="file" class="form-control" id="file-input" accept=".pdf,.xml">
+                        <small class="form-text text-muted">
+                            Formatos aceitos: PDF (NF-e, NFS-e) ou XML
+                        </small>
+                    </div>
+
+                    <button class="btn btn-primary btn-lg btn-block" id="upload-btn">
+                        <i class="fas fa-cloud-upload-alt"></i> Enviar e Processar
+                    </button>
+
+                    <div id="upload-progress" class="mt-3" style="display: none;">
+                        <div class="progress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 id="progress-bar" role="progressbar" style="width: 0%">
+                            </div>
+                        </div>
+                        <p class="text-center mt-2">Processando arquivo...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção de Informações -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-info-circle"></i> Informações
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <h6>Tipos de arquivo suportados:</h6>
+                    <ul>
+                        <li><strong>NF-e:</strong> Nota Fiscal Eletrônica</li>
+                        <li><strong>NFS-e:</strong> Nota Fiscal de Serviço</li>
+                        <li><strong>XML:</strong> Arquivo XML de nota fiscal</li>
+                    </ul>
+                    
+                    <h6 class="mt-3">Dados extraídos:</h6>
+                    <ul>
+                        <li>CNPJ do fornecedor</li>
+                        <li>Nome da empresa</li>
+                        <li>Endereço completo</li>
+                        <li>Itens do pedido</li>
+                        <li>Data de emissão</li>
+                        <li>Valor total</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Seção de Preview -->
+    <div class="row mb-4" id="preview-section" style="display: none;">
+        <div class="col-md-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-eye"></i> Preview dos Dados
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <!-- Dados do Fornecedor -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h6 class="border-bottom pb-2">Fornecedor</h6>
+                            <div id="supplier-info"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="border-bottom pb-2">Resumo</h6>
+                            <div id="summary-info"></div>
+                        </div>
+                    </div>
+
+                    <!-- Itens da Nota -->
+                    <h6 class="border-bottom pb-2">Itens</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Descrição</th>
+                                    <th class="text-right">Qtd.</th>
+                                    <th class="text-right">Valor Unit.</th>
+                                    <th class="text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="items-table">
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Ações -->
+                    <div class="mt-4">
+                        <button class="btn btn-success btn-lg" id="create-po-btn">
+                            <i class="fas fa-check"></i> Criar Pedido de Compra
+                        </button>
+                        <button class="btn btn-secondary btn-lg" id="cancel-btn">
+                            <i class="fas fa-times"></i> Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Seção de Histórico -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-history"></i> Histórico de Importações
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover" id="history-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Data/Hora</th>
+                                    <th>Arquivo</th>
+                                    <th>Tipo</th>
+                                    <th>Fornecedor</th>
+                                    <th>Pedido de Compra</th>
+                                    <th>Status</th>
+                                    <th>Itens</th>
+                                    <th>Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody">
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted">
+                                        Carregando histórico...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alertas -->
+<div id="alerts-container"></div>
+
+<style>
+    .card {
+        border: none;
+        border-radius: 8px;
+    }
+    
+    .card-header {
+        border-radius: 8px 8px 0 0;
+        padding: 1rem;
+    }
+    
+    .btn-block {
+        width: 100%;
+    }
+    
+    .table-responsive {
+        border-radius: 4px;
+    }
+    
+    .badge {
+        padding: 0.5rem 0.75rem;
+    }
+    
+    .status-success {
+        background-color: #28a745;
+    }
+    
+    .status-error {
+        background-color: #dc3545;
+    }
+    
+    .status-pending {
+        background-color: #ffc107;
+    }
+    
+    .text-right {
+        text-align: right;
+    }
+</style>
+
+<script>
+// Variáveis globais
+let currentNFData = null;
+let currentFileName = null;
+
+// Elementos do DOM
+const fileInput = document.getElementById('file-input');
+const uploadBtn = document.getElementById('upload-btn');
+const previewSection = document.getElementById('preview-section');
+const uploadProgress = document.getElementById('upload-progress');
+const progressBar = document.getElementById('progress-bar');
+const createPoBtn = document.getElementById('create-po-btn');
+const cancelBtn = document.getElementById('cancel-btn');
+const alertsContainer = document.getElementById('alerts-container');
+
+// Event Listeners
+uploadBtn.addEventListener('click', handleFileUpload);
+createPoBtn.addEventListener('click', handleCreatePO);
+cancelBtn.addEventListener('click', handleCancel);
+
+// Funções
+function handleFileUpload() {
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        showAlert('Por favor, selecione um arquivo', 'warning');
+        return;
+    }
+    
+    if (!['application/pdf', 'text/xml', 'application/xml'].includes(file.type) && 
+        !file.name.endsWith('.pdf') && !file.name.endsWith('.xml')) {
+        showAlert('Formato de arquivo inválido. Use PDF ou XML.', 'danger');
+        return;
+    }
+    
+    currentFileName = file.name;
+    uploadProgress.style.display = 'block';
+    uploadBtn.disabled = true;
+    
+    // Ler arquivo
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const fileContent = e.target.result;
+        
+        // Chamar API para extrair dados
+        frappe.call({
+            method: 'nf_import_handler.extract_nf_data',
+            args: {
+                file_content: fileContent,
+                file_name: file.name
+            },
+            callback: function(r) {
+                uploadProgress.style.display = 'none';
+                uploadBtn.disabled = false;
+                
+                if (r.message.success) {
+                    currentNFData = r.message.data;
+                    showPreview();
+                    showAlert('Arquivo processado com sucesso!', 'success');
+                } else {
+                    showAlert(r.message.message, 'danger');
+                }
+            },
+            error: function(err) {
+                uploadProgress.style.display = 'none';
+                uploadBtn.disabled = false;
+                showAlert('Erro ao processar arquivo', 'danger');
+            }
+        });
+    };
+    
+    reader.readAsDataURL(file);
+}
+
+function showPreview() {
+    if (!currentNFData) return;
+    
+    // Dados do fornecedor
+    const supplier = currentNFData.fornecedor || {};
+    const supplierHtml = `
+        <p><strong>CNPJ:</strong> ${supplier.cnpj || 'N/A'}</p>
+        <p><strong>Nome:</strong> ${supplier.nome || 'N/A'}</p>
+        <p><strong>Endereço:</strong> ${supplier.endereco || 'N/A'}</p>
+        <p><strong>Cidade:</strong> ${supplier.cidade || 'N/A'}</p>
+    `;
+    document.getElementById('supplier-info').innerHTML = supplierHtml;
+    
+    // Resumo
+    const totais = currentNFData.totais || {};
+    const datas = currentNFData.datas || {};
+    const summaryHtml = `
+        <p><strong>Tipo:</strong> <span class="badge bg-info">${currentNFData.tipo}</span></p>
+        <p><strong>Data Emissão:</strong> ${datas.emissao || 'N/A'}</p>
+        <p><strong>Total Itens:</strong> ${(currentNFData.itens || []).length}</p>
+        <p><strong>Valor Total:</strong> R$ ${(totais.valor_total || 0).toFixed(2)}</p>
+    `;
+    document.getElementById('summary-info').innerHTML = summaryHtml;
+    
+    // Itens
+    const itemsHtml = (currentNFData.itens || []).map(item => `
+        <tr>
+            <td>${item.descricao || 'N/A'}</td>
+            <td class="text-right">${item.quantidade || 0}</td>
+            <td class="text-right">R$ ${(item.valor_unitario || 0).toFixed(2)}</td>
+            <td class="text-right">R$ ${(item.valor_total || 0).toFixed(2)}</td>
+        </tr>
+    `).join('');
+    document.getElementById('items-table').innerHTML = itemsHtml;
+    
+    // Mostrar preview
+    previewSection.style.display = 'block';
+    window.scrollTo(0, previewSection.offsetTop - 100);
+}
+
+function handleCreatePO() {
+    if (!currentNFData) {
+        showAlert('Nenhum dado para processar', 'warning');
+        return;
+    }
+    
+    createPoBtn.disabled = true;
+    createPoBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Criando...';
+    
+    frappe.call({
+        method: 'nf_import_handler.create_purchase_order_from_nf',
+        args: {
+            nf_data: JSON.stringify(currentNFData)
+        },
+        callback: function(r) {
+            createPoBtn.disabled = false;
+            createPoBtn.innerHTML = '<i class="fas fa-check"></i> Criar Pedido de Compra';
+            
+            if (r.message.success) {
+                showAlert(`Pedido de Compra criado: ${r.message.purchase_order}`, 'success');
+                handleCancel();
+                loadHistory();
+            } else {
+                showAlert(r.message.message, 'danger');
+            }
+        },
+        error: function(err) {
+            createPoBtn.disabled = false;
+            createPoBtn.innerHTML = '<i class="fas fa-check"></i> Criar Pedido de Compra';
+            showAlert('Erro ao criar Pedido de Compra', 'danger');
+        }
+    });
+}
+
+function handleCancel() {
+    currentNFData = null;
+    currentFileName = null;
+    fileInput.value = '';
+    previewSection.style.display = 'none';
+}
+
+function showAlert(message, type = 'info') {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    const alertDiv = document.createElement('div');
+    alertDiv.innerHTML = alertHtml;
+    alertsContainer.appendChild(alertDiv.firstElementChild);
+    
+    // Auto-remover após 5 segundos
+    setTimeout(() => {
+        alertDiv.firstElementChild.remove();
+    }, 5000);
+}
+
+function loadHistory() {
+    frappe.call({
+        method: 'nf_import_handler.get_import_history',
+        args: {
+            limit: 50
+        },
+        callback: function(r) {
+            if (r.message.success) {
+                const history = r.message.data || [];
+                const historyHtml = history.map(item => `
+                    <tr>
+                        <td>${formatDate(item.import_date)}</td>
+                        <td>${item.file_name || '-'}</td>
+                        <td><span class="badge bg-secondary">${item.file_type || '-'}</span></td>
+                        <td>${item.supplier_name || '-'}</td>
+                        <td>
+                            ${item.purchase_order ? 
+                              `<a href="/app/purchase-order/${item.purchase_order}">${item.purchase_order}</a>` 
+                              : '-'}
+                        </td>
+                        <td>
+                            <span class="badge ${getStatusClass(item.status)}">
+                                ${item.status}
+                            </span>
+                        </td>
+                        <td class="text-right">${item.total_items || 0}</td>
+                        <td class="text-right">R$ ${(item.total_value || 0).toFixed(2)}</td>
+                    </tr>
+                `).join('');
+                
+                if (historyHtml) {
+                    document.getElementById('history-tbody').innerHTML = historyHtml;
+                } else {
+                    document.getElementById('history-tbody').innerHTML = 
+                        '<tr><td colspan="8" class="text-center text-muted">Nenhum registro</td></tr>';
+                }
+            }
+        }
+    });
+}
+
+function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr);
+    return date.toLocaleString('pt-BR');
+}
+
+function getStatusClass(status) {
+    switch(status) {
+        case 'Sucesso':
+            return 'bg-success';
+        case 'Erro':
+            return 'bg-danger';
+        case 'Pendente':
+            return 'bg-warning';
+        default:
+            return 'bg-secondary';
+    }
+}
+
+// Carregar histórico ao iniciar
+document.addEventListener('DOMContentLoaded', function() {
+    loadHistory();
+    // Recarregar histórico a cada 30 segundos
+    setInterval(loadHistory, 30000);
+});
+</script>
+{% endblock %}
